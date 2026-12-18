@@ -1,9 +1,9 @@
 // NAME: Live DJ
 // AUTHOR: gergiooooo
 // DESCRIPTION: An animated DJ stage for Spotify: beat-synced lights, album-colour walls, lyrics, smooth transitions and an optional announcer (system voice).
-// VERSION: 9.0
+// VERSION: 9.1
 // LICENSE: MIT
-// Runs fully in Spotify. Lyrics come from Spotify itself. Drawing pauses while Spotify is in the background, so games keep their frame time.
+// Runs fully in Spotify. Lyrics come from Spotify itself. When Spotify is not in front (second screen) it keeps running at 30 fps, so games keep most of their frame time.
 (function LiveDJ() {
   if (!(window.Spicetify?.Player && Spicetify?.Platform && document.body)) {
     setTimeout(LiveDJ, 300);
@@ -26,7 +26,7 @@
   const DEFAULTS = {
     scene: "club",
     show: true, size: "medium", corner: "right",
-    bgPause: true,
+    bgMode: "slow",
     autoMix: true, fadeMode: "dj", mixBars: 8, skipIntro: true, cutOutro: true,
     lyrics: "chorus",
     wallFx: "auto",
@@ -48,6 +48,7 @@
 
   for (const k in DEFAULTS) if (DEFAULTS[k] !== null && typeof S[k] !== typeof DEFAULTS[k]) S[k] = DEFAULTS[k];
   for (const k in S) if (typeof S[k] === "number" && !Number.isFinite(S[k])) S[k] = DEFAULTS[k] ?? 0;
+  if (!["slow", "full", "off"].includes(S.bgMode)) S.bgMode = DEFAULTS.bgMode;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
 
   if (!(S.v >= 4)) { S.fadeMode = "dj"; S.v = 4; save(); }
@@ -3418,9 +3419,12 @@
 
   function frame(now) {
     requestAnimationFrame(frame);
+
+    const slow = S.bgMode === "slow" && !document.hasFocus();
+    if (slow && now - lastFrame < 31) return;
     const gap = (now - lastFrame) / 1000, dt = Math.min(0.05, gap);
     lastFrame = now;
-    if (gap > 0 && gap < 2) fps += (1 / gap - fps) * Math.min(1, gap * 1.5);
+    if (!slow && gap > 0 && gap < 2) fps += (1 / gap - fps) * Math.min(1, gap * 1.5);
     const playing = isPlaying();
 
     const t = (playing ? getProg() : frozenT) - S.offsetMs;
@@ -3470,7 +3474,7 @@
     heat += ((now < hypeUntil ? 1 : clamp(0.05 + 0.5 * secE + 0.3 * energy + (inChorus() ? 0.15 : 0) + 0.5 * dr.up, 0, 1)) - heat) * Math.min(1, dt * 1.5);
     figTick(dt);
 
-    if ((!S.show && !club) || document.hidden || (S.bgPause && !document.hasFocus())) return;
+    if ((!S.show && !club) || document.hidden || (S.bgMode === "off" && !document.hasFocus())) return;
     const t0 = performance.now();
 
     const lightK = S.lights / 100 * (1 - 0.35 * dr.up) * (1 - 0.85 * dr.hush) * (1 + 0.3 * dr.hit);
@@ -3524,9 +3528,9 @@
 
     const cost = performance.now() - t0;
     frameCost += (cost - frameCost) * 0.05;
-    if (swap) swapFrame(now, gap * 1000, cost);
+    if (swap && !slow) swapFrame(now, gap * 1000, cost);
 
-    if (S.quality === "auto" && now - qualityCheckAt > 2500) {
+    if (S.quality === "auto" && !slow && now - qualityCheckAt > 2500) {
       qualityCheckAt = now;
       const old = quality;
       if ((frameCost > 9 || fps < 45) && quality > 0) { quality--; qualityHold = now + 30000; }
@@ -3933,7 +3937,8 @@
       <select data-k="corner"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></label>
     <label class="dj-row"><span>Quality</span>
       <select data-k="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Low (no lag)</option></select></label>
-    <label class="dj-row"><span>Pause while Spotify is in the background (no stutter in games)</span><input type="checkbox" data-k="bgPause"></label>
+    <label class="dj-row"><span>When Spotify is not in front</span>
+      <select data-k="bgMode"><option value="slow">Keep running, saver mode (30 fps)</option><option value="full">Keep running, full speed</option><option value="off">Pause</option></select></label>
     <label class="dj-row"><span>Crowd</span><input type="checkbox" data-k="crowd"></label>
     <label class="dj-row"><span>Winter and Christmas</span><input type="checkbox" data-k="winter"></label>
     <label class="dj-row"><span>Camera moves</span><input type="checkbox" data-k="cam"></label>
@@ -4054,7 +4059,7 @@
   });
 
   panel.querySelector('[data-a="log"]').addEventListener("click", async () => {
-    const text = JSON.stringify({ version: 9.0, perspektiven: S.persp, ueberblenden: xfade, bildzeitMs: +frameCost.toFixed(1), songwechsel: swaps, fps: Math.round(fps), qualitaet: quality, szene: scene, winter: S.winter, kamera: S.cam ? S.camAmt : 0, drops: dropsNow().map((d) => `${(d.t / 1000).toFixed(1)} s (${d.s.toFixed(2)})`), analyse: !!curInfo, ansager: { haeufigkeit: S.talk, stimme: S.voice, effekt: S.vfx && VOICE_FX[fxKind()] ? `${VOICE_FX[fxKind()].name}, ${S.vfxAmt} %` : "aus", hinweis: voiceHint(), adresse: location.origin, erlaubnis: local.perm, letzteErzeugungMs: local.ms, tonausgabe: AC?.state || "aus", gesang: vocals, ansagen: talkLog }, fehler: errors, uebergaenge: mixLog }, null, 1);
+    const text = JSON.stringify({ version: 9.1, perspektiven: S.persp, ueberblenden: xfade, bildzeitMs: +frameCost.toFixed(1), songwechsel: swaps, fps: Math.round(fps), qualitaet: quality, szene: scene, winter: S.winter, kamera: S.cam ? S.camAmt : 0, drops: dropsNow().map((d) => `${(d.t / 1000).toFixed(1)} s (${d.s.toFixed(2)})`), analyse: !!curInfo, ansager: { haeufigkeit: S.talk, stimme: S.voice, effekt: S.vfx && VOICE_FX[fxKind()] ? `${VOICE_FX[fxKind()].name}, ${S.vfxAmt} %` : "aus", hinweis: voiceHint(), adresse: location.origin, erlaubnis: local.perm, letzteErzeugungMs: local.ms, tonausgabe: AC?.state || "aus", gesang: vocals, ansagen: talkLog }, fehler: errors, uebergaenge: mixLog }, null, 1);
     try {
       await (Spicetify.Platform.ClipboardAPI ? Spicetify.Platform.ClipboardAPI.copy(text) : navigator.clipboard.writeText(text));
       notify("Log copied");
@@ -4207,5 +4212,5 @@
       shot: (n) => { const l = VIEWS[scene], i = l.findIndex((v) => v.n === n); cam.lock = i < 0 ? null : i; if (i >= 0) { cam.vi = i; cam.cut = true; } return l.map((v) => v.n); },
       talk: { log: () => talkLog, now: () => talking, duck: () => duck, settle: () => settle, show: () => show, ahead: () => ahead, vocals: () => vocals, local, clips, voiceHint, testTalk, pickText, factsOf, fitsFacts, free, place, bubble: (text) => { bubble = text ? { text, on: performance.now(), off: 0, ms: guessMs(text) } : null; }, songVol, guessMs, winVoice, whoIs, checkLocal, BRICKS, entryOf, said } },
   };
-  log("v9.0 loaded");
+  log("v9.1 geladen");
 })();

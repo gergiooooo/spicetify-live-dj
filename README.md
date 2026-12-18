@@ -29,7 +29,7 @@ Manual:
 
 ## Performance
 
-Drawing pauses while Spotify is not the focused window, so games keep their frame time.
+When Spotify is not the focused window (for example on a second screen while you play), it keeps running in a saver mode at 30 frames per second, so games keep most of their frame time. It only stops while Spotify is minimised or fully hidden.
 
 ## Privacy
 
