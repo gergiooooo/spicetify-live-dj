@@ -1,0 +1,21 @@
+[
+  {
+    "name": "Live DJ",
+    "description": "An animated DJ stage for Spotify: beat-synced lights, album-colour walls, lyrics, smooth transitions and an optional announcer (system voice).",
+    "preview": "previews/liveDJ.png",
+    "main": "liveDJ.js",
+    "readme": "README.md",
+    "authors": [
+      {
+        "name": "gergiooooo",
+        "url": "https://github.com/gergiooooo"
+      }
+    ],
+    "tags": [
+      "visualizer",
+      "dj",
+      "lyrics",
+      "animation"
+    ]
+  }
+]
