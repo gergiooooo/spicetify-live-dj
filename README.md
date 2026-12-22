@@ -1,8 +1,21 @@
 # Live DJ for Spotify (Spicetify)
 
-![Live DJ](previews/liveDJ.png)
+![Live DJ in motion](previews/live-dj.gif)
 
-An animated DJ stage with beat-synced lights, walls in the album colours, lyrics and smooth transitions between songs.
+Your Spotify gets a stage. Seven animated scenes move to the real beat of the song, take their colours from the album cover and show the lyrics as part of the picture.
+
+| | |
+|---|---|
+| ![Rooftop party](previews/roof.png) Rooftop party: the skyline is the equalizer | ![Beach campfire](previews/beach.png) Beach campfire: the sea glows on the beat |
+
+More scenes: DJ club, walking home at night, driving with friends, live band, cooking with headphones. "Automatic" picks the scene that fits the tempo and loudness of the song.
+
+- Build-up, silence and drop: lights, fireworks and crowd react to the song.
+- Smooth transitions between songs, made by the DJ or by Spotify.
+- Made for the second screen: a saver mode keeps your game smooth.
+
+If you like Live DJ, a star on this page helps other people find it. Ideas and bugs: open an [issue](../../issues).
+
 
 Open it:
 - Click the Live DJ button in the Spotify bar.

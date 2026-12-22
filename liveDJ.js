@@ -1,7 +1,7 @@
 // NAME: Live DJ
 // AUTHOR: gergiooooo
 // DESCRIPTION: An animated DJ stage for Spotify: beat-synced lights, album-colour walls, lyrics, smooth transitions and an optional announcer (system voice).
-// VERSION: 9.1
+// VERSION: 10.0
 // LICENSE: MIT
 // Runs fully in Spotify. Lyrics come from Spotify itself. When Spotify is not in front (second screen) it keeps running at 30 fps, so games keep most of their frame time.
 (function LiveDJ() {
@@ -38,7 +38,7 @@
     talk: "normal", talkOn: "normal",
     voice: "win", voiceVol: 100,
     speaker: "scene",
-    spk_club: "man", spk_walk: "soft", spk_car: "radio", spk_band: "woman", spk_cook: "calm",
+    spk_club: "man", spk_walk: "soft", spk_car: "radio", spk_band: "woman", spk_cook: "calm", spk_roof: "man", spk_beach: "soft",
     writer: "bricks", llm: "auto",
     vfx: true, vfxAmt: 70, vfxKind: "scene",
     offsetMs: 0, v: 5,
@@ -1493,10 +1493,12 @@
     camDrop();
     if (fxBars > 0 && visP() === 0 && S.wallFx === "auto") setFx(pickFx(2));
 
-    if (scene === "club" || scene === "band") for (let i = 0; i < (big ? 80 : 50); i++) {
+    if (scene === "club" || scene === "band" || scene === "roof") for (let i = 0; i < (big ? 80 : 50); i++) {
       addPart({ k: "conf", x: rnd(10, W - 10), y: rnd(-60, -5), vx: rnd(-15, 15), vy: rnd(30, 80), r: rnd(0, 6.3), vr: rnd(-6, 6), c: Math.floor(rnd(0, 3)), life: 9 });
     }
     if (scene === "walk") { for (const k of visibleLamps()) lampAt.set(k, now - 1000); boom(150, 62); boom(258, 44); boom(420, 88); }
+    if (scene === "roof") { boom(66, 64); boom(414, 58); }
+    if (scene === "beach") for (let i = 0; i < 30; i++) bits.push({ k: "oil", x: FIRE[0] + rnd(-14, 14), y: FIRE[1] - 20, vx: rnd(-60, 60), vy: -rnd(120, 260), s: 0, t: 0, life: rnd(0.8, 1.6) });
     if (scene === "cook") for (let i = 0; i < 26; i++) bits.push({ k: "oil", x: 273 + rnd(-30, 30), y: 182, vx: rnd(-70, 70), vy: -rnd(90, 190), s: 0, t: 0, life: rnd(0.5, 1) });
     if (S.pyro) flameE = big ? 1 : 0.8 * dr.s;
     if (S.pyro && scene === "club") {
@@ -1552,6 +1554,10 @@
     drums: fig([["groove", "ride"], ["groove", "ride", "nod"], ["nod", "ride"]], 4, 2),
     walker: fig([["swing", "swing", "bob"], ["swing", "pump", "drum", "bob"], ["pump", "drum", "pump"]], 2, 1),
     cook: fig([["spoon", "spoon", "tap"], ["tap", "wave", "spoon"], ["wave", "tap"]], 2, 0),
+
+    d0: fig([["groove", "side"], ["groove", "clap", "side"], ["arms", "jump", "clap"]], 2, 0),
+    d1: fig([["side", "groove"], ["clap", "arms", "groove"], ["jump", "arms"]], 2, 1),
+    d2: fig([["groove", "side"], ["side", "arms", "groove"], ["arms", "clap", "jump"]], 4, 2),
     f0: fig([["nod", "nod", "side"], ["side", "bounce", "sing"], ["bounce", "sing", "side"]], 2, 0),
     f1: fig([["nod", "lean"], ["bounce", "side", "lean"], ["bounce", "side"]], 4, 1),
     f2: fig([["nod", "side"], ["sing", "nod", "bounce"], ["sing", "bounce"]], 2, 1),
@@ -1987,7 +1993,7 @@
   }
 
   const PERSP_NAMES = { mix: "Varied", calm: "Calm", off: "Off" };
-  const SCENE_NAMES = { club: "DJ club", walk: "Walking home at night", car: "Car ride with friends", band: "Band on stage", cook: "Cooking with headphones" };
+  const SCENE_NAMES = { club: "DJ club", walk: "Walking home at night", car: "Car ride with friends", band: "Band on stage", cook: "Cooking with headphones", roof: "Rooftop party", beach: "Beach campfire" };
   let scene = "club", sceneNext = "club", sceneDim = 0, art = null;
   const snapCv = document.createElement("canvas"), snapX = snapCv.getContext("2d");
   let travel = 0;
@@ -1995,7 +2001,7 @@
 
   function autoScene(info) {
     const e = 0.65 * clamp((info.avg + 14) / 9, 0, 1) + 0.35 * clamp((info.tempo - 70) / 70, 0, 1);
-    return e < 0.3 ? "cook" : e < 0.46 ? "walk" : e < 0.6 ? "band" : e < 0.75 ? "car" : "club";
+    return e < 0.2 ? "cook" : e < 0.34 ? "beach" : e < 0.46 ? "walk" : e < 0.6 ? "band" : e < 0.72 ? "car" : e < 0.84 ? "roof" : "club";
   }
   function pickScene() {
     if (S.scene !== "auto") sceneNext = SCENE_NAMES[S.scene] ? S.scene : "club";
@@ -2069,8 +2075,8 @@
   }
   const frostAt = (g, x, y, r, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(228,241,255,${a})`); q.addColorStop(0.6, `rgba(220,236,255,${a * 0.35})`); q.addColorStop(1, "rgba(220,236,255,0)"); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
 
-  function chain(x0, y0, x1, y1, sag, n, off = 0) {
-    if (!S.winter) return;
+  function chain(x0, y0, x1, y1, sag, n, off = 0, always = false) {
+    if (!S.winter && !always) return;
     ctx.strokeStyle = "#16241b"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag * 2, x1, y1); ctx.stroke();
     const b = pulse();
     for (let i = 0; i < n; i++) {
@@ -2128,6 +2134,9 @@
 
   const disc = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
 
+  const FIRE = [240, 252];
+
+  const TOWERS = [64, 104, 82, 120, 96, 70, 92, 124, 88, 108, 76].map((h, i) => ({ x: i * 43.8, w: 41, y: 208 - h, rows: Math.floor((h - 12) / 8), cw: 8 }));
   const ART = {
     walk: () => ({
       bg: withLayer((g) => {
@@ -2359,6 +2368,68 @@
         g.fillStyle = "#2c1a0f"; g.beginPath(); g.roundRect(40, 70, 56, 12, 4); g.fill();
         g.fillStyle = "#a88456"; for (let i = 0; i < 9; i++) g.fillRect(44 + i * 5.6, 72, 2, 8);
       }),
+    }),
+
+    roof: () => ({
+      bg: withLayer((g) => {
+        sky(g, [[0, "#0a0a24"], [0.35, "#2a1848"], [0.62, "#7a2f5e"], [0.74, "#d8684f"]]);
+        const r = seeded(41);
+        for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${(0.15 + r() * 0.55).toFixed(2)})`; const q = 0.5 + r() * 0.9; g.fillRect(r() * W, r() * 90, q, q); }
+        g.save(); g.translate(0, 130); houses(g, W, 80, 53, { min: 26, max: 64, wall: "#3a1d47", roof: "#33193f", lit: 0.25, size: 3 }); g.restore();
+        for (const t of TOWERS) {
+          const m = g.createLinearGradient(t.x, 0, t.x + t.w, 0); m.addColorStop(0, "#1a1430"); m.addColorStop(1, "#0d0a1c");
+          g.fillStyle = m; g.fillRect(t.x, t.y, t.w, 210 - t.y); g.fillRect(t.x + t.w * 0.3, t.y - 6, t.w * 0.4, 7);
+          g.fillStyle = "rgba(255,255,255,.055)"; for (let q = 0; q < t.rows; q++) for (let c = 0; c < 4; c++) g.fillRect(t.x + 5 + c * t.cw, 201 - q * 8, t.cw - 3, 5);
+          if (S.winter) snowCap(g, t.x, t.y, t.w, 4);
+        }
+      }),
+      front: withLayer((g) => {
+
+        g.strokeStyle = "#15111f"; g.lineWidth = 4; for (const x of [146, 334]) { g.beginPath(); g.moveTo(x, 90); g.lineTo(x, 212); g.stroke(); }
+        g.lineWidth = 1.5; g.beginPath(); g.moveTo(146, 122); g.lineTo(334, 200); g.moveTo(334, 122); g.lineTo(146, 200); g.stroke();
+        g.fillStyle = "#0c0913"; g.beginPath(); g.roundRect(114, 18, 252, 82, 6); g.fill();
+
+        const f = g.createLinearGradient(0, 208, 0, H); f.addColorStop(0, "#3b2c46"); f.addColorStop(1, "#15101d");
+        g.fillStyle = f; g.fillRect(0, 208, W, 92);
+        g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 0.8; for (let x = -8; x <= 8; x++) { g.beginPath(); g.moveTo(240 + x * 32, 214); g.lineTo(240 + x * 52, H); g.stroke(); }
+        g.fillStyle = "#54405f"; g.fillRect(0, 202, W, 5); g.fillStyle = "#2a2034"; g.fillRect(0, 207, W, 8);
+
+        g.fillStyle = "#1b1424"; for (const x of [16, 34, 52]) g.fillRect(x, 178, 3, 32);
+        g.fillStyle = "#4a2f2c"; g.fillRect(10, 142, 50, 40); g.fillStyle = "#33201f"; for (let x = 0; x < 6; x++) g.fillRect(10 + x * 9, 142, 1.5, 40);
+        g.fillStyle = "#2a1a1b"; g.beginPath(); g.moveTo(6, 143); g.lineTo(35, 124); g.lineTo(64, 143); g.fill();
+        for (const x of [92, 388]) { g.fillStyle = "#0b0a10"; g.beginPath(); g.roundRect(x - 17, 170, 34, 72, 3); g.fill(); for (const [y, r2] of [[186, 8], [216, 13]]) { g.fillStyle = "#1f1c28"; g.beginPath(); g.arc(x, y, r2, 0, 7); g.fill(); } if (S.winter) snowCap(g, x - 18, 170, 36, 4); }
+        if (S.winter) { snowCap(g, 0, 202, W, 4); snowCap(g, 112, 18, 256, 4); icicles(g, 118, 100, 244, 13); snowCap(g, 6, 141, 58, 4); }
+      }),
+    }),
+
+    beach: () => ({
+      bg: withLayer((g) => {
+        sky(g, [[0, "#050a22"], [0.3, "#142052"], [0.48, "#4a3a78"], [0.53, "#8f5a86"]]);
+        const r = seeded(17);
+        for (let i = 0; i < 150; i++) { g.fillStyle = `rgba(255,255,255,${(0.15 + r() * 0.7).toFixed(2)})`; const q = 0.4 + r() * 1.1; g.fillRect(r() * W, r() * 138, q, q); }
+        const m = g.createRadialGradient(410, 46, 8, 410, 46, 70); m.addColorStop(0, "rgba(255,244,214,.55)"); m.addColorStop(1, "rgba(255,244,214,0)"); g.fillStyle = m; g.fillRect(330, 0, 150, 130);
+        g.fillStyle = "#fbf3d9"; g.beginPath(); g.arc(410, 46, 17, 0, 7); g.fill(); g.fillStyle = "rgba(190,178,150,.35)"; for (const [x, y, q] of [[404, 42, 4], [415, 51, 3], [412, 38, 2]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
+        g.fillStyle = "#1a1c40"; g.beginPath(); g.moveTo(0, 156); g.quadraticCurveTo(60, 128, 130, 150); g.lineTo(150, 158); g.lineTo(0, 158); g.fill();
+        const w = g.createLinearGradient(0, 156, 0, 212); w.addColorStop(0, "#3a3468"); w.addColorStop(1, "#0c1c3c"); g.fillStyle = w; g.fillRect(0, 156, W, 60);
+      }),
+      sand: withLayer((g) => {
+        const f = g.createLinearGradient(0, 204, 0, H); f.addColorStop(0, "#7b6350"); f.addColorStop(0.4, "#5a4639"); f.addColorStop(1, "#2a201d");
+        g.fillStyle = f; g.beginPath(); g.moveTo(0, 212); g.quadraticCurveTo(120, 200, 260, 208); g.quadraticCurveTo(390, 216, W, 204); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+        const r = seeded(5); for (let i = 0; i < 160; i++) { g.fillStyle = r() < 0.5 ? "rgba(255,230,190,.12)" : "rgba(0,0,0,.14)"; g.fillRect(r() * W, 214 + r() * 84, 1 + r() * 2, 0.9); }
+        if (S.winter) { g.fillStyle = "rgba(234,242,252,.75)"; for (const [x, y, w] of [[60, 226, 70], [410, 222, 84], [180, 292, 110], [370, 290, 90]]) { g.beginPath(); g.ellipse(x, y, w, 5, 0, 0, 7); g.fill(); } }
+        g.fillStyle = "#2d1b12"; for (const [x, w] of [[104, 74], [302, 78]]) { g.beginPath(); g.roundRect(x, 246, w, 13, 6); g.fill(); g.fillStyle = "#5b3a25"; g.beginPath(); g.roundRect(x + 2, 246, w - 4, 4, 2); g.fill(); g.fillStyle = "#2d1b12"; }
+        g.fillStyle = "rgba(20,14,14,.6)"; g.beginPath(); g.ellipse(FIRE[0], FIRE[1] + 4, 34, 7, 0, 0, 7); g.fill();
+        for (let i = 0; i < 9; i++) { const a = i * 0.7; g.fillStyle = i % 2 ? "#6d6770" : "#57525c"; g.beginPath(); g.ellipse(FIRE[0] + Math.cos(a) * 30, FIRE[1] + 5 + Math.sin(a) * 6, 6, 4, 0, 0, 7); g.fill(); }
+        g.strokeStyle = "#3b2215"; g.lineWidth = 6; g.lineCap = "round"; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(FIRE[0] - 18 * d, FIRE[1] + 4); g.lineTo(FIRE[0] + 14 * d, FIRE[1] - 9); g.stroke(); }
+      }),
+
+      palm: tile(130, 200, (g) => {
+        g.strokeStyle = "#17121c"; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(60, 196); g.quadraticCurveTo(44, 110, 70, 46); g.stroke();
+        g.fillStyle = "#121a1c";
+        for (const a of [-2.95, -2.45, -1.95, -1.4, -0.85, -0.35, 0.1]) { const ex = 70 + Math.cos(a) * 56, ey = 50 + Math.sin(a) * 34 + 16, mx = 70 + Math.cos(a) * 32, my = 28 + Math.sin(a) * 26; g.beginPath(); g.moveTo(70, 46); g.quadraticCurveTo(mx, my - 6, ex, ey); g.quadraticCurveTo(mx, my + 10, 70, 46); g.fill(); }
+        g.fillStyle = "#2b1a14"; for (const x of [64, 73]) { g.beginPath(); g.arc(x, 51, 4.5, 0, 7); g.fill(); }
+      }),
+      guitar: ART.band().guitar,
     }),
   };
 
@@ -2844,6 +2915,127 @@
     drawBits(dt);
   }
 
+  function dancer(x, y, k, f, look, top, late = 0, mouthK = 0) {
+    const sw = sway(late), b = pulse(late), arms = mv(f, "arms"), clap = mv(f, "clap"), side = mv(f, "side"), jump = mv(f, "jump"), low = 1 - arms - clap - jump;
+    const up = 26 * hop(late) + jump * 13 * hitOn(ODD), hx = sw * (4 + 7 * side), hip = -44 + 4 * b, sh = -80 + 6 * b, tx = sw * (7 + 4 * side);
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(0, 1, 22 - up * 0.25, 4, 0, 0, 7); ctx.fill();
+    ctx.translate(0, -up);
+    for (const d of [-1, 1]) { const fx = d * 11 + side * 9 * Math.max(0, d * sw) * d; limb([hx + d * 5, hip, hx * 0.5 + d * (10 + 3 * b), hip / 2, fx, -2], 9, "#20233a"); limb([fx, -1, fx + d * 6, -1], 5.5, "#efe9dd"); }
+    for (const d of [-1, 1]) {
+      const ax = tx + d * 13, gx = tx + d * (22 + 5 * b) * low + (d * 19 + sw * 8) * arms + d * (3 + 11 * (1 - b)) * clap + d * 17 * jump, gy = sh + (32 - 9 * b) * low + (-40 - 7 * b) * arms - 8 * clap + (-34 - 8 * b) * jump;
+      limb([ax, sh + 5, (ax + gx) / 2 + d * (9 - 4 * arms), (sh + 5 + gy) / 2 + 5 * low, gx, gy], 7, top[1]); disc(gx, gy, 4, look.skin);
+    }
+    ctx.fillStyle = top[0]; ctx.beginPath(); ctx.moveTo(tx - 15, sh + 2); ctx.quadraticCurveTo(tx, sh - 5, tx + 15, sh + 2); ctx.lineTo(hx + 11, hip + 4); ctx.lineTo(hx - 11, hip + 4); ctx.fill();
+    head(tx + sw * 2, sh - 16 + 2 * b, 11, look, mouthK, sw * 0.13);
+    ctx.restore();
+  }
+
+  function sitter(x, y, look, top, d, hands, mouthK, late = 0) {
+    const sw = sway(late), b = pulse(late), up = 14 * hop(late), sy = y - 40 + 3 * b - up, hx = x + sw * 3 + d * 3;
+    limb([x, y - up, x + d * 20, y - 4 - up, x + d * 23, y + 19 - 4 * hitOn(EVEN) - up], 9, "#252a44"); limb([x - 2, y - up, x + d * 15, y - up, x + d * 16, y + 21 - up], 9, "#1c2036");
+    limb([x + d * 23, y + 20 - 4 * hitOn(EVEN) - up, x + d * 30, y + 20 - 4 * hitOn(EVEN) - up], 5, "#efe9dd"); limb([x + d * 16, y + 22 - up, x + d * 23, y + 22 - up], 5, "#efe9dd");
+    ctx.fillStyle = top[0]; ctx.beginPath(); ctx.moveTo(hx - 14, sy + 2); ctx.quadraticCurveTo(hx, sy - 5, hx + 14, sy + 2); ctx.lineTo(x + 12, y + 3 - up); ctx.lineTo(x - 12, y + 3 - up); ctx.fill();
+    head(hx + sw * 2, sy - 15 + 2 * b, 10.5, look, mouthK, sw * 0.12 + d * 0.05);
+    return () => hands.forEach(([gx, gy], i) => { const ax = hx + (i ? 12 : -12); limb([ax, sy + 5, (ax + gx) / 2 + (i ? 6 : -6), (sy + gy) / 2 + 9, gx, gy - up], 7, top[1]); disc(gx, gy - up, 3.8, look.skin); });
+  }
+
+  function drawRoof({ now, tt, dt, b, inten, hype, playing, lightK, L }) {
+    camLayer(0.35);
+    ctx.drawImage(art.bg, 0, 0, W, H);
+
+    ctx.globalCompositeOperation = "lighter";
+    for (const [x, i] of [[84, 0], [404, 1], [250, 2]]) {
+      if (i === 2 && !hype) continue;
+      ctx.save(); ctx.translate(x, 196); ctx.rotate(Math.sin(tt * (0.35 + 0.3 * inten) + i * 2.4) * 0.6);
+      const g = ctx.createLinearGradient(0, 0, 0, -210), a = clamp((0.2 + 0.25 * b * inten + (hype ? 0.2 : 0)) * lightK, 0, 1); g.addColorStop(0, col(i, a)); g.addColorStop(1, col(i, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.lineTo(24, -210); ctx.lineTo(-24, -210); ctx.fill(); ctx.restore();
+    }
+    ctx.globalCompositeOperation = "source-over";
+
+    for (let i = 0; i < eqH.length; i++) eqH[i] += (eqT[i] * (0.4 + 0.6 * b) - eqH[i]) * Math.min(1, dt * 9);
+    for (let c = 0; c < 3; c++) {
+      ctx.fillStyle = col(c, 0.92, 64); ctx.beginPath();
+      TOWERS.forEach((t, i) => {
+        if (i % 3 !== c) return;
+        const n = Math.max(1, Math.round(clamp(eqH[i * 2] * 1.9 * Math.max(dance, 0.15) * (1 - 0.8 * dr.hush) + dr.hit, 0, 1) * t.rows));
+        for (let q = 0; q < n; q++) for (let k = 0; k < 4; k++) if (q < n - 1 || (k * 5 + i + bt.k) % 3) ctx.rect(t.x + 5 + k * t.cw, 201 - q * 8, t.cw - 3, 5);
+      });
+      ctx.fill();
+    }
+    snow(dt, 6, 30, 0, 0, W, 206);
+
+    camLayer(0.6);
+    ctx.drawImage(art.front, 0, 0, W, H);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(118, 22, 244, 74, 4); ctx.clip();
+    drawCover(118 - 5 * b, 22 - 2 * b, 244 + 10 * b, 74 + 4 * b, "blur", 0.75); ctx.fillStyle = `rgba(4,2,10,${(0.56 - 0.12 * b).toFixed(3)})`; ctx.fillRect(118, 22, 244, 74); ctx.restore();
+    lyricBox(L, 126, 24, 228, 70, [22, 18, 15, 12], 3, { align: "center" });
+    ctx.strokeStyle = col(0, 0.35 + 0.65 * b, 66); ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(115.5, 19.5, 249, 79, 6); ctx.stroke();
+    ctx.globalCompositeOperation = "lighter"; for (const x of [130, 240, 350]) halo(x, 20, 34, (0.1 + 0.25 * b) * lightK);
+    for (const x of [92, 388]) { halo(x, 216, 13 + 8 * b, (0.12 + 0.35 * b) * lightK); }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    for (const x of [92, 388]) for (const [y, r] of [[186, 5], [216, 8.5]]) { disc(x, y, r + 1.6 * b, "#2e2a3a"); disc(x, y, r * 0.4, "#0d0b12"); }
+
+    camLayer(1);
+    for (const [x0, y0, x1, y1] of [[-6, 104, 146, 112], [146, 112, 334, 112], [334, 112, 486, 104]]) chain(x0, y0, x1, y1, 9, 9, 0, true);
+    tree(448, 246, 96);
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.min(1, (0.16 + 0.24 * b) * lightK); for (const x of [150, 240, 330]) ctx.drawImage(SPR.warm, x - 60, 226, 120, 28);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    const sing = singing(L, tt, playing);
+    dancer(160, 244, 0.84, FIG.d1, GUITARIST, [col(1, 1, 46), col(1, 1, 38)], 0.06);
+    dancer(320, 244, 0.84, FIG.d2, DRUMMER, [col(2, 1, 46), col(2, 1, 38)], 0.1);
+    dancer(240, 248, 0.92, FIG.d0, SINGER, [col(0, 1, 46), col(0, 1, 38)], 0, Math.max(sing, mouth(now)));
+    camLayer(1.4);
+    drawCrowd(tt, b, hype, inten, (now - jumpAt) / (beatMs * 0.85));
+    camLayer(1);
+    drawBits(dt);
+  }
+
+  function drawBeach({ now, tt, dt, b, inten, hype, playing, lightK, L }) {
+    camLayer(0.2);
+    ctx.drawImage(art.bg, 0, 0, W, H);
+
+    const st = ((travel / 32) % 1) * 32; if (st < 1.4) { const u = st / 1.4, x = 60 + 190 * u, y = 14 + 54 * u; ctx.strokeStyle = `rgba(255,255,255,${(0.9 * Math.sin(Math.PI * u) * dance).toFixed(3)})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 26, y - 7.4); ctx.stroke(); }
+    lyricBox(L, 104, 20, 244, 92, [24, 20, 16, 13], 3, { align: "center" });
+    camLayer(0.45);
+
+    ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+    const sea = clamp((0.16 + 0.5 * b * (0.4 + 0.6 * inten) + 0.4 * dr.hit + (hype ? 0.15 : 0)) * lightK, 0, 1);
+    for (let i = 0; i < 7; i++) {
+      const y = 162 + i * i * 0.95 + i * 1.6, amp = 0.7 + i * 0.42, len = 9 + i * 5;
+      ctx.strokeStyle = col(i % 3, sea * (0.35 + i * 0.09), 62); ctx.lineWidth = 0.9 + i * 0.42; ctx.beginPath();
+      for (let x = -10; x <= W + 10; x += 12) { const v = y + Math.sin(x / len + tt * (0.7 + i * 0.12) + i * 1.7) * amp * (1 + 1.3 * b); x < 0 ? ctx.moveTo(x, v) : ctx.lineTo(x, v); }
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,240,205,.4)"; const w = 26 - i * 1.5 + Math.sin(tt * 2.1 + i * 2) * 8; ctx.fillRect(410 - w / 2 + Math.sin(tt * 1.3 + i) * 4, y, w, 1 + i * 0.16);
+    }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+
+    camLayer(1);
+    ctx.drawImage(art.sand, 0, 0, W, H);
+    for (const [x, y, k, d] of [[30, 236, 1, 1], [462, 232, 0.86, -1]]) { ctx.save(); ctx.translate(x, y); ctx.scale(k * d, k); ctx.rotate(sway(0.3) * 0.014 + Math.sin(tt * 0.6 + x) * 0.012); put(art.palm, -60, -196, 130, 200); ctx.restore(); }
+    chain(44, 94, 446, 108, 30, 22); tree(436, 262, 84);
+
+    const [fx, fy] = FIRE, flick = Math.sin(tt * 11) * 0.04 + Math.sin(tt * 17.3) * 0.03, heatK = 1 - 0.75 * dr.hush;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = clamp((0.42 + 0.22 * b + flick) * lightK * heatK, 0, 1); ctx.drawImage(SPR.warm, fx - 190, fy - 38, 380, 84);
+    halo(fx, fy - 22, 96 + 16 * b, (0.3 + 0.2 * b + flick) * lightK * heatK, SPR.flame);
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    const sing = singing(L, tt, playing);
+    dancer(72, 256, 0.8, FIG.d1, DRUMMER, [col(1, 1, 44), col(1, 1, 36)], 0.08);
+    dancer(414, 256, 0.8, FIG.d2, SINGER, [col(2, 1, 44), col(2, 1, 36)], 0.05, sing * 0.7);
+
+    const gy = 224 + 3 * b, up = 14 * hop(), strum = b;
+    const g1 = sitter(150, 246, GUITARIST, ["#2b3350", "#363f60"], 1, [[148, gy - 6 + 10 * strum], [186, gy - 16]], Math.max(sing, mouth(now)));
+    ctx.save(); ctx.translate(150, gy - up); ctx.rotate(-0.34 + sway() * 0.04); put(art.guitar, -21, -26, 84, 52.5); ctx.restore(); g1();
+    const cl = 10 * (1 - hitOn(EVEN)), g2 = sitter(332, 246, SINGER, [col(0, 1, 44), col(0, 1, 36)], -1, [[318 - cl, 212 + 2 * b], [324 + cl * 0.6, 212 + 2 * b]], sing, 0.06); g2();
+
+    flames(fx - 9, fy - 4, (26 + 20 * b) * heatK, 24, tt * 0.36); flames(fx + 9, fy - 4, (24 + 18 * b) * heatK, 22, tt * 0.41 + 2);
+    flames(fx, fy - 4, (42 + 30 * b + 20 * inten) * heatK + 95 * flameE + 30 * dr.hit, 34, tt * 0.33);
+    if (Math.random() < dt * (9 + 14 * inten) * dance && bits.length < 40) bits.push({ k: "oil", x: fx + rnd(-12, 12), y: fy - 34, vx: rnd(-9, 9), vy: -rnd(75, 150), s: rnd(0, 6), t: 0, life: rnd(0.9, 1.7) });
+    snow(dt, 7, 55);
+    drawBits(dt);
+  }
+
   function drawBits(dt) {
     let w = 0;
     for (const p of bits) {
@@ -2861,7 +3053,7 @@
     ctx.globalAlpha = 1;
   }
 
-  const DRAW = { walk: drawWalk, car: drawCar, band: drawBand, cook: drawCook };
+  const DRAW = { walk: drawWalk, car: drawCar, band: drawBand, cook: drawCook, roof: drawRoof, beach: drawBeach };
   function sceneBeat(now, isBar, inten) {
     if (scene === "walk") return walkBeat(now);
     const note = (x, y) => bits.push({ k: "note", x, y, vx: rnd(-44, -22), vy: -rnd(16, 30), s: Math.round(rnd(11, 18)), c: Math.floor(rnd(0, 3)), t: 0, life: 2.2 });
@@ -2869,7 +3061,10 @@
       if (scene === "car") note(rnd(180, 310), 124);
       else if (scene === "band") note(rnd(150, 300), 150);
       else if (scene === "cook") note(150, 88);
+      else if (scene === "roof") note(rnd(150, 330), 150);
+      else if (scene === "beach") note(176, 200);
     }
+    if (scene === "roof" && isBar && now < hypeUntil) boom(pickOf([60, 110, 380, 430]), rnd(36, 80), 22);
     if (scene === "cook") for (let i = 0; i < (isBar ? 12 : 4); i++) bits.push({ k: "oil", x: 273 + rnd(-26, 26), y: 184, vx: rnd(-30, 30), vy: -rnd(40, isBar ? 105 : 70), s: 0, t: 0, life: rnd(0.3, 0.6) });
   }
 
@@ -3092,9 +3287,11 @@
     car: [[190, 150, 1.04], [310, 130, 1.09], [120, 150, 1.09]],
     band: [[232, 140, 1.05], [130, 165, 1.1], [350, 170, 1.1], [232, 120, 1.09]],
     cook: [[190, 130, 1.04], [270, 185, 1.1], [180, 90, 1.09], [400, 130, 1.07]],
+    roof: [[240, 160, 1.05], [240, 90, 1.09], [160, 190, 1.1], [320, 190, 1.1]],
+    beach: [[240, 200, 1.05], [160, 200, 1.1], [330, 170, 1.09], [240, 110, 1.06]],
   };
 
-  const TEXT_AT = { club: [34, 14, 446, 158, 0.6], band: [104, 22, 376, 100, 0.75], cook: [344, 122, 464, 182, 0.8] };
+  const TEXT_AT = { club: [34, 14, 446, 158, 0.6], band: [104, 22, 376, 100, 0.75], cook: [344, 122, 464, 182, 0.8], roof: [124, 24, 356, 94, 0.6], beach: [102, 20, 350, 112, 0.2] };
 
   const VIEWS = {
     club: [{ n: "Totale", c: [240, 150], z: 1, k: "wide" }, { n: "DJ halbnah", c: [240, 136], z: 1.4, k: "mid" }, { n: "LED-Wand", c: [240, 84], z: 1.25, k: "mid" },
@@ -3108,9 +3305,13 @@
       { n: "Mikro", c: [240, 140], z: 2.8, k: "close", r: 1 }, { n: "Gitarre", c: [128, 182], z: 2.2, k: "close", r: -1.5 }, { n: "Schlagzeug", c: [352, 178], z: 2, k: "close", r: 1.2 }],
     cook: [{ n: "Totale", c: [240, 150], z: 1, k: "wide" }, { n: "Koch halbnah", c: [204, 150], z: 1.5, k: "mid" }, { n: "Pfanne", c: [256, 190], z: 2.5, k: "close", r: -1.2 },
       { n: "Radio", c: [404, 160], z: 2.3, k: "close" }, { n: "Kopfhörer", c: [184, 104], z: 2.4, k: "close", r: 1.5 }, { n: "Katze", c: [372, 84], z: 2.2, k: "close", r: -1 }],
+    roof: [{ n: "Totale", c: [240, 150], z: 1, k: "wide" }, { n: "Dancers medium", c: [240, 180], z: 1.6, k: "mid" }, { n: "Skyline", c: [240, 100], z: 1.3, k: "mid", r: -1 },
+      { n: "Dancer close", c: [240, 176], z: 2.4, k: "close", r: 1.2 }, { n: "Box", c: [110, 206], z: 2, k: "close", r: -1.2 }],
+    beach: [{ n: "Totale", c: [240, 150], z: 1, k: "wide" }, { n: "Fire medium", c: [240, 216], z: 1.6, k: "mid" }, { n: "Sea", c: [330, 130], z: 1.4, k: "mid", r: -1 },
+      { n: "Gitarre", c: [156, 214], z: 2.5, k: "close", r: 1.2 }, { n: "Flames", c: [240, 226], z: 2.6, k: "close" }],
   };
 
-  const TEXT_BOX = { club: [40, 20, 440, 96, 0.6], walk: [26, 146, 132, 266, 0.3], car: [162, 249, 358, 292, 0], band: [104, 22, 376, 100, 0.75], cook: [344, 122, 464, 182, 0.8] };
+  const TEXT_BOX = { club: [40, 20, 440, 96, 0.6], walk: [26, 146, 132, 266, 0.3], car: [162, 249, 358, 292, 0], band: [104, 22, 376, 100, 0.75], cook: [344, 122, 464, 182, 0.8], roof: [124, 24, 356, 94, 0.6], beach: [102, 20, 350, 112, 0.2] };
   const cam = { x: 240, y: 150, z: 1, zoom: 1, vx: 0, vy: 0, vz: 0, on: 1, slow: false, shot: 0, bars: 0, sec: -2,
     cx: 240, cy: 150, vcx: 0, vcy: 0, r: 0, vr: 0, fix: 0, vfix: 0, rot: 0, vi: 0, lock: null, cut: true, cutAt: 0, sub: 0, away: 0 };
   const views = () => S.persp !== "off" && VIEWS[scene];
@@ -3885,6 +4086,8 @@
     car: { x: 372, y: 222, w: 136, to: [330, 250], look: "radio" },
     band: { x: 336, y: 100, w: 136, to: [246, 130], look: "talk" },
     cook: { x: 396, y: 88, w: 124, to: [404, 124], look: "radio" },
+    roof: { x: 362, y: 146, w: 130, to: [258, 160], look: "talk" },
+    beach: { x: 108, y: 168, w: 136, to: [152, 184], look: "talk" },
   };
   let bubble = null, bubbleBox = null;
 
